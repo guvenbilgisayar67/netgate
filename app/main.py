@@ -1,10 +1,10 @@
 from fastapi import FastAPI, Request, Form, status, UploadFile, File
-from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse, PlainTextResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 import secrets, pathlib
-from app import db, logs, devices, users, settings, categories, portal, reports, netinfo, mailconf
+from app import db, logs, devices, users, settings, categories, portal, reports, netinfo, mailconf, logsign
 import json
 
 BASE = pathlib.Path(__file__).parent
@@ -34,6 +34,7 @@ categories.init_categories()
 portal.init_portal()
 devices.init_devices()
 db.init_whitelist()
+logsign.init_logsign()
 try:
     devices.sync_exempt_to_gateway()
 except Exception:
@@ -254,6 +255,65 @@ def logs_page(request: Request):
         "only_blocked": only_blocked,
         "search": search,
     })
+
+# ---------- Imzali Log (5651) ----------
+
+@app.get("/logsign", response_class=HTMLResponse)
+def logsign_page(request: Request):
+    if not is_logged_in(request):
+        return RedirectResponse("/login", status_code=status.HTTP_303_SEE_OTHER)
+    verify_res = None
+    vday = request.query_params.get("verify")
+    if vday:
+        verify_res = logsign.verify_day(vday)
+    chain_res = None
+    if request.query_params.get("chain") == "1":
+        chain_res = logsign.verify_chain()
+    return templates.TemplateResponse(request, "logsign.html", {
+        "user": request.session["user"],
+        "seals": logsign.list_seals(),
+        "tsa_on": logsign.tsa_configured(),
+        "verify_res": verify_res,
+        "chain_res": chain_res,
+        "msg": request.query_params.get("msg", ""),
+    })
+
+@app.post("/logsign/seal")
+def logsign_seal(request: Request, day: str = Form("")):
+    if not is_logged_in(request):
+        return RedirectResponse("/login", status_code=status.HTTP_303_SEE_OTHER)
+    day = (day or "").strip()
+    try:
+        if day:
+            logsign.seal_day(day, force=True)
+        else:
+            logsign.seal_day()           # dun
+            logsign.seal_missing(30)      # son 30 gunde eksikler
+        msg = "sealed"
+    except Exception:
+        msg = "hata"
+    return RedirectResponse(f"/logsign?msg={msg}", status_code=status.HTTP_303_SEE_OTHER)
+
+@app.get("/logsign/manifest/{day}")
+def logsign_manifest(request: Request, day: str):
+    if not is_logged_in(request):
+        return RedirectResponse("/login", status_code=status.HTTP_303_SEE_OTHER)
+    txt = logsign.manifest_text(day)
+    if not txt:
+        return PlainTextResponse("Kayit bulunamadi.", status_code=404)
+    return PlainTextResponse(txt, headers={"Content-Disposition": f'attachment; filename="muhur-{day}.txt"'})
+
+@app.get("/logsign/tsr/{day}")
+def logsign_tsr(request: Request, day: str):
+    if not is_logged_in(request):
+        return RedirectResponse("/login", status_code=status.HTTP_303_SEE_OTHER)
+    import re as _re, os as _os
+    if not _re.match(r"^\d{4}-\d{2}-\d{2}$", day or ""):
+        return PlainTextResponse("Gecersiz gun.", status_code=400)
+    path = f"{logsign.SEAL_DIR}/{day}.tsr"
+    if not _os.path.exists(path):
+        return PlainTextResponse("Bu gun icin zaman damgasi jetonu yok.", status_code=404)
+    return FileResponse(path, media_type="application/timestamp-reply", filename=f"{day}.tsr")
 
 # ---------- Cihazlar ----------
 

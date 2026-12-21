@@ -341,6 +341,10 @@ echo "[SON-2] Grup bazli DNS filtre altyapisi (filtre_kur.sh)..."
 # dns_route + dns_route_mac haritalari, per-grup dnsmasq profilleri, DoT/DoH engelleme, kategori cache
 PROJE_DIZIN="$PROJE_DIZIN" KULLANICI="$KULLANICI" bash "$PROJE_DIZIN/filtre_kur.sh"
 
+echo "[SON-3] 5651 imzali log altyapisi (logimza_kur.sh)..."
+# Gunluk SHA-256 + hash zinciri muhurleme + zaman damgasi altyapisi (timer)
+PROJE_DIZIN="$PROJE_DIZIN" KULLANICI="$KULLANICI" bash "$PROJE_DIZIN/logimza_kur.sh" || true
+
 echo ""
 echo "=== KURULUM TAMAM ==="
 echo "Panel: http://${LAN_IP}:8000  (LAN tarafindan)"
