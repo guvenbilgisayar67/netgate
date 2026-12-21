@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NetGate - Internet Hatlari</title>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+    body { background:#eef2f6; color:#243447; }
+    .topbar { background:#1e3a5f; color:#fff; padding:0 24px; height:60px; display:flex; align-items:center; justify-content:space-between; }
+    .topbar .brand { font-size:19px; font-weight:700; }
+    .topbar a { color:#cfe0f0; text-decoration:none; font-size:14px; }
+    .layout { display:flex; min-height:calc(100vh - 60px); }
+    .side { width:220px; background:#fff; border-right:1px solid #e2e8ef; padding:18px 0; }
+    .side a { display:block; padding:12px 24px; color:#4a5b6e; text-decoration:none; font-size:14px; border-left:3px solid transparent; }
+    .side a:hover { background:#f4f7fa; border-left-color:#2b6cb0; color:#1e3a5f; }
+    .side a.active { background:#eef5fc; border-left-color:#2b6cb0; color:#1e3a5f; font-weight:600; }
+    .main { flex:1; padding:28px; }
+    .h1 { font-size:22px; margin-bottom:4px; }
+    .muted { color:#8a97a8; font-size:14px; margin-bottom:22px; }
+    .panel { background:#fff; border-radius:12px; padding:20px 22px; box-shadow:0 2px 8px rgba(0,0,0,.04); margin-bottom:20px; }
+    .panel h3 { font-size:15px; color:#1e3a5f; margin-bottom:14px; }
+    .btn { padding:10px 18px; background:#2b6cb0; color:#fff; border:none; border-radius:8px; font-size:14px; cursor:pointer; text-decoration:none; display:inline-block; }
+    .btn:hover { background:#245a94; }
+    .btn.ghost { background:#fff; color:#2b6cb0; border:1px solid #cfe0f0; }
+    input[type=text],input[type=number] { padding:9px 12px; border:1px solid #d5dde6; border-radius:8px; font-size:14px; width:120px; }
+    table { width:100%; border-collapse:collapse; }
+    th { text-align:left; font-size:12px; text-transform:uppercase; letter-spacing:.5px; color:#8a97a8; padding:11px 14px; border-bottom:2px solid #eef2f6; }
+    td { padding:11px 14px; border-bottom:1px solid #f4f7fa; font-size:14px; }
+    .mono { font-family:monospace; font-size:13px; color:#1e3a5f; }
+    .tag { display:inline-block; padding:3px 12px; border-radius:20px; font-size:12px; font-weight:600; }
+    .tag.up { background:#e6f6ec; color:#1e7e45; }
+    .tag.down { background:#fde8e8; color:#c0392b; }
+    .msg { padding:12px 16px; border-radius:8px; font-size:14px; margin-bottom:18px; }
+    .msg.ok { background:#e6f6ec; color:#1e7e45; }
+    .msg.bad { background:#fde8e8; color:#c0392b; }
+    .msg.info { background:#eef5fc; color:#1e3a5f; }
+    .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+    label.chk { display:flex; align-items:center; gap:7px; font-size:14px; }
+    .empty { text-align:center; color:#8a97a8; padding:28px; font-size:14px; }
+    code { background:#f4f7fa; padding:2px 6px; border-radius:5px; font-size:13px; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">NetGate</div>
+    <div><span style="margin-right:16px;font-size:14px;">{{ user }}</span><a href="/logout">Cikis</a></div>
+  </div>
+  <div class="layout">
+    <nav class="side">
+      <a href="/">Genel Bakis</a>
+      <a href="/netinfo">Internet Baglantisi</a>
+      <a href="/wan" class="active">Internet Hatlari</a>
+      <a href="/devices">Cihazlar</a>
+      <a href="/blocklist">Site Engelleme</a>
+      <a href="/categories">Kategoriler</a>
+      <a href="/portal">Captive Portal</a>
+      <a href="/reports">Kullanici Raporlari</a>
+      <a href="/logs">Loglar</a>
+      <a href="/logsign">Imzali Log</a>
+      <a href="/users">Kullanicilar</a>
+      <a href="/settings">Ayarlar</a>
+    </nav>
+    <div class="main">
+      <div class="h1">Internet Hatlari (Cok-WAN)</div>
+      <div class="muted">Birden fazla internet hattini yuk dagitimi + failover ile birlestirir; cikista adil paylasim (QoS).</div>
+
+      {% if msg == "applied" %}<div class="msg ok">Yonlendirme yeniden uygulandi.</div>{% endif %}
+      {% if msg == "qos" %}<div class="msg ok">QoS ayarlari kaydedildi ve uygulandi.</div>{% endif %}
+      {% if msg == "hata" %}<div class="msg bad">Islem sirasinda hata olustu.</div>{% endif %}
+
+      {% if not configured %}
+      <div class="panel">
+        <div class="msg info" style="margin:0;">Cok-WAN henuz yapilandirilmamis. Sunucuda <code>./wan_kur.sh</code> calistirip WAN portlarini tanimlayin. Yapilandirildiktan sonra hatlar burada listelenir.</div>
+      </div>
+      {% else %}
+      <div class="panel">
+        <h3>Hatlar
+          <form method="post" action="/wan/apply" style="display:inline;float:right;">
+            <button class="btn ghost" type="submit">Yeniden Uygula</button>
+          </form>
+        </h3>
+        {% if wans %}
+        <table>
+          <thead><tr><th>#</th><th>Arayuz</th><th>Gateway</th><th>IP</th><th>Agirlik</th><th>Durum</th></tr></thead>
+          <tbody>
+            {% for w in wans %}
+            <tr>
+              <td>{{ w.idx }}</td>
+              <td class="mono">{{ w["if"] }}</td>
+              <td class="mono">{{ w.gw or "-" }}</td>
+              <td class="mono">{{ w.ip or "-" }}</td>
+              <td>{{ w.weight }}</td>
+              <td>{% if w.up %}<span class="tag up">● UP</span>{% else %}<span class="tag down">● DOWN</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <div class="muted" style="margin:14px 0 0;">Yeni baglantilar UP olan hatlara sirayla dagitilir ve conntrack ile sabitlenir; bir hat koptugunda (netgate-wan servisi) otomatik devre disi birakilir, duzelince geri alinir. Agirligi degistirmek icin sunucuda <code>/etc/netgate/wan.conf</code> (arayuz gateway agirlik) duzenleyip "Yeniden Uygula" deyin.</div>
+        {% else %}<div class="empty">Hat durumu okunamadi.</div>{% endif %}
+      </div>
+      {% endif %}
+
+      <div class="panel">
+        <h3>Cikis QoS — Adil Paylasim</h3>
+        <div class="muted" style="margin-bottom:14px;">Tek cikis hattini aktif kullanicilar arasinda adil bolustururur (fq_codel). Biri buyuk indirme yaparken digerleri yavaslamaz.</div>
+        <form method="post" action="/wan/qos" class="row">
+          <label class="chk"><input type="checkbox" name="qos_on" value="1" {% if qos.on %}checked{% endif %}> QoS acik</label>
+          <label class="chk">Cikis tavani (Mbit):
+            <input type="number" name="down_mbit" value="{{ qos.conf.DOWN_MBIT }}" min="10" max="10000"></label>
+          <label class="chk">Cihaz basi ust sinir (Mbit, 0=kapali):
+            <input type="number" name="perdev_mbit" value="{{ qos.conf.PERDEV_MBIT }}" min="0" max="10000"></label>
+          <button class="btn" type="submit">Kaydet ve Uygula</button>
+        </form>
+        <div class="muted" style="margin-top:12px;">Durum: {% if qos.on %}<span class="tag up">Acik</span>{% else %}<span class="tag down">Kapali</span>{% endif %} — LAN: <span class="mono">{{ qos.lan }}</span>, tavan: <span class="mono">{{ qos.conf.DOWN_MBIT }} Mbit</span></div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

@@ -4,7 +4,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 import secrets, pathlib
-from app import db, logs, devices, users, settings, categories, portal, reports, netinfo, mailconf, logsign
+from app import db, logs, devices, users, settings, categories, portal, reports, netinfo, mailconf, logsign, wanbalance, qos
 import json
 
 BASE = pathlib.Path(__file__).parent
@@ -35,6 +35,12 @@ portal.init_portal()
 devices.init_devices()
 db.init_whitelist()
 logsign.init_logsign()
+# Cikis QoS (yapilandirildiysa) - cok-WAN yonlendirmeyi netgate-wan servisi yonetir
+try:
+    if qos.is_on():
+        qos.apply_qos()
+except Exception:
+    pass
 try:
     devices.sync_exempt_to_gateway()
 except Exception:
@@ -314,6 +320,56 @@ def logsign_tsr(request: Request, day: str):
     if not _os.path.exists(path):
         return PlainTextResponse("Bu gun icin zaman damgasi jetonu yok.", status_code=404)
     return FileResponse(path, media_type="application/timestamp-reply", filename=f"{day}.tsr")
+
+# ---------- Internet Hatlari (Cok-WAN + QoS) ----------
+
+@app.get("/wan", response_class=HTMLResponse)
+def wan_page(request: Request):
+    if not is_logged_in(request):
+        return RedirectResponse("/login", status_code=status.HTTP_303_SEE_OTHER)
+    try:
+        wans = wanbalance.wan_status() if wanbalance.configured() else []
+    except Exception:
+        wans = []
+    return templates.TemplateResponse(request, "wan.html", {
+        "user": request.session["user"],
+        "configured": wanbalance.configured(),
+        "wans": wans,
+        "qos": qos.status(),
+        "msg": request.query_params.get("msg", ""),
+    })
+
+@app.post("/wan/apply")
+def wan_apply(request: Request):
+    if not is_logged_in(request):
+        return RedirectResponse("/login", status_code=status.HTTP_303_SEE_OTHER)
+    try:
+        wanbalance.apply()
+        msg = "applied"
+    except Exception:
+        msg = "hata"
+    return RedirectResponse(f"/wan?msg={msg}", status_code=status.HTTP_303_SEE_OTHER)
+
+@app.post("/wan/qos")
+def wan_qos(request: Request, qos_on: str = Form(""), down_mbit: str = Form(""), perdev_mbit: str = Form("")):
+    if not is_logged_in(request):
+        return RedirectResponse("/login", status_code=status.HTTP_303_SEE_OTHER)
+    try:
+        cur = qos.read_conf()
+        cur["QOS_ON"] = "1" if qos_on else "0"
+        if down_mbit.strip().isdigit():
+            cur["DOWN_MBIT"] = down_mbit.strip()
+        if perdev_mbit.strip().isdigit():
+            cur["PERDEV_MBIT"] = perdev_mbit.strip()
+        with open(qos.QOS_CONF, "w") as f:
+            f.write("# NetGate cikis QoS\n")
+            for k in ("QOS_ON", "DOWN_MBIT", "PERDEV_MBIT"):
+                f.write(f"{k}={cur.get(k,'')}\n")
+        qos.apply_qos()
+        msg = "qos"
+    except Exception:
+        msg = "hata"
+    return RedirectResponse(f"/wan?msg={msg}", status_code=status.HTTP_303_SEE_OTHER)
 
 # ---------- Cihazlar ----------
 
