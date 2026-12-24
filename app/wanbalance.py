@@ -49,6 +49,8 @@ def read_wans():
                 line = line.strip()
                 if not line or line.startswith("#"):
                     continue
+                if "=" in line or line.split()[0].upper() == "HEALTH":
+                    continue  # yonerge satiri (orn. HEALTH=carrier), WAN degil
                 parts = line.split()
                 ifc = parts[0]
                 gw = parts[1] if len(parts) > 1 else "auto"
@@ -96,6 +98,24 @@ def _iface_up(ifc):
 
 # ---------- Saglik kontrolu ----------
 
+def health_mode():
+    """wan.conf'tan HEALTH=carrier|ping okur. Varsayilan: carrier (stabil).
+    carrier: kablo takiliysa (operstate up) + gw varsa UP. Ayni switch/subnete
+             birden fazla WAN baglandiginda ping flapping yapar; carrier stabildir.
+    ping:    ayrica gateway/internet pingi ister (ayri ISP hatlarinda, hat kopmasi
+             degil ISP cokmesi de yakalanir)."""
+    try:
+        for line in open(WAN_CONF):
+            s = line.strip()
+            if s.upper().startswith("HEALTH"):
+                val = s.split("=", 1)[1] if "=" in s else (s.split(None, 1) + [""])[1]
+                val = val.strip().lower()
+                if val in ("carrier", "ping"):
+                    return val
+    except Exception:
+        pass
+    return "carrier"
+
 def ping_ok(ifc, gw=None):
     """Hattin canli olup olmadigini test eder (gateway'e, olmazsa 8.8.8.8'e)."""
     target = gw or "8.8.8.8"
@@ -109,9 +129,11 @@ def ping_ok(ifc, gw=None):
 def wan_status():
     """Her WAN icin durum: up/down, gw, ip."""
     out = []
+    mode = health_mode()
     for w in read_wans():
         gw = resolve_gw(w)
-        up = _iface_up(w["if"]) and bool(gw) and ping_ok(w["if"], gw)
+        carrier = _iface_up(w["if"]) and bool(gw)
+        up = (carrier and ping_ok(w["if"], gw)) if mode == "ping" else carrier
         ip = None
         ok, o = _run(["ip", "-o", "-4", "addr", "show", "dev", w["if"]])
         if ok:
