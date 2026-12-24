@@ -117,7 +117,7 @@ def _write_profile_conf(name, cats, port):
     lines = [
         f"# NetGate filtre profili: {name} (kategoriler: {','.join(cats) or 'YOK'})",
         f"port={port}",
-        "bind-interfaces",
+        "bind-dynamic",
         f"listen-address={LAN_IP}",
         "listen-address=127.0.0.1",
         "cache-size=1000",

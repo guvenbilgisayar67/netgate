@@ -56,6 +56,8 @@ network:
     ${LAN_IF}:
       dhcp4: false
       addresses: [${LAN_CIDR}]
+      ignore-carrier: true
+      optional: true
 EOF
 sudo chmod 600 /etc/netplan/60-netgate.yaml
 sudo netplan apply
@@ -112,7 +114,7 @@ echo "${LAN_IF}" | sudo tee /etc/netgate/lan_if > /dev/null
 sudo chown -R "$KULLANICI" /etc/netgate
 sudo tee /etc/dnsmasq.conf > /dev/null << EOF
 interface=${LAN_IF}
-bind-interfaces
+bind-dynamic
 dhcp-range=${DHCP_START},${DHCP_END},255.255.252.0,${DHCP_LEASE}
 dhcp-option=option:router,${LAN_IP}
 dhcp-option=option:dns-server,${LAN_IP}
