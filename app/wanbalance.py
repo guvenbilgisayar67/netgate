@@ -156,6 +156,20 @@ def apply():
         _run(["sudo", "ip", "rule", "del", "fwmark", str(w["idx"]), "table", t])
         _run(["sudo", "ip", "rule", "add", "fwmark", str(w["idx"]), "table", t])
 
+    # Ana tabloya default route: kutunun kendi trafigi (dnsmasq->upstream DNS, saglik
+    # kontrolu) ve isaretlenmemis trafik dis dunyaya cikabilsin. UP WAN'lar uzerinden ECMP.
+    if up:
+        if len(up) == 1:
+            w = up[0]
+            _run(["sudo", "ip", "route", "replace", "default", "via", w["gw"], "dev", w["if"]])
+        else:
+            cmd = ["sudo", "ip", "route", "replace", "default"]
+            for w in up:
+                cmd += ["nexthop", "via", w["gw"], "dev", w["if"], "weight", str(max(1, int(w.get("weight", 1))))]
+            _run(cmd)
+    else:
+        _run(["sudo", "ip", "route", "del", "default"])
+
     # rp_filter gevsek (cok-WAN sart)
     _run(["sudo", "sysctl", "-w", "net.ipv4.conf.all.rp_filter=2"])
     for w in status:
