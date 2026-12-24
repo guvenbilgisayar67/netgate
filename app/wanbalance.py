@@ -170,10 +170,16 @@ def apply():
     else:
         _run(["sudo", "ip", "route", "del", "default"])
 
-    # rp_filter gevsek (cok-WAN sart)
+    # rp_filter gevsek (cok-WAN sart) + ARP flux onleme (ayni subnette birden fazla
+    # WAN olunca saglik pingi ve per-WAN cikis dogru arabirimden gitsin; ayri
+    # subnetlerde de zararsizdir).
     _run(["sudo", "sysctl", "-w", "net.ipv4.conf.all.rp_filter=2"])
     for w in status:
-        _run(["sudo", "sysctl", "-w", f"net.ipv4.conf.{w['if']}.rp_filter=2"])
+        ifc = w["if"]
+        _run(["sudo", "sysctl", "-w", f"net.ipv4.conf.{ifc}.rp_filter=2"])
+        _run(["sudo", "sysctl", "-w", f"net.ipv4.conf.{ifc}.arp_filter=1"])
+        _run(["sudo", "sysctl", "-w", f"net.ipv4.conf.{ifc}.arp_announce=2"])
+        _run(["sudo", "sysctl", "-w", f"net.ipv4.conf.{ifc}.arp_ignore=1"])
 
     # nftables: isaretleme (round-robin, UP hatlar) + pinning + masquerade
     _write_nft(lan, up)
