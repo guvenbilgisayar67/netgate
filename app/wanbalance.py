@@ -207,9 +207,26 @@ def apply():
     _write_nft(lan, up)
     return {"ok": True, "up": [w["idx"] for w in up], "total": len(wans)}
 
-def build_nft(lan, up):
+def _lan_cidr(lan):
+    """LAN arabiriminin agi, orn '10.10.0.0/22'. Bulunamazsa None."""
+    ok, o = _run(["ip", "-o", "-4", "addr", "show", "dev", lan])
+    if not ok:
+        return None
+    m = re.search(r"inet\s+([0-9.]+)/(\d+)", o)
+    if not m:
+        return None
+    try:
+        import ipaddress
+        return str(ipaddress.ip_network(f"{m.group(1)}/{m.group(2)}", strict=False))
+    except Exception:
+        return None
+
+def build_nft(lan, up, lan_cidr=None):
     """netgate_wan tablosunun nft metnini uretir (saf fonksiyon, test edilebilir).
-    up = [{idx, if, weight}] UP olan hatlar. Bos ise None doner."""
+    up = [{idx, if, weight}] UP olan hatlar. Bos ise None doner.
+    lan_cidr verilirse (orn 10.10.0.0/22) LAN'a giden paketler isaretlenmez: boylece
+    internetten gelen CEVAP paketleri (hedef=LAN istemcisi) WAN tablosuna hapsolmaz,
+    ana tablodan dogru arabirime (LAN) teslim edilir."""
     if not up:
         return None
     # Agirlikli round-robin haritasi: toplam agirlik kadar girdi
@@ -219,15 +236,17 @@ def build_nft(lan, up):
     n = len(slots)
     mapping = ", ".join(f"{i} : {idx}" for i, idx in enumerate(slots))
     masq = "\n".join(f'        oif "{w["if"]}" masquerade' for w in up)
+    # LAN'a giden trafigi isaretleme disi birak (dönus yolu ana tablodan gitsin)
+    g = f"ip daddr != {lan_cidr} " if lan_cidr else ""
     return f"""table ip {NFT_TABLE} {{
     chain prerouting {{
         type filter hook prerouting priority -150; policy accept;
-        iif "{lan}" ct state new ct mark set numgen inc mod {n} map {{ {mapping} }}
-        ct mark != 0 meta mark set ct mark
+        iif "{lan}" ct state new {g}ct mark set numgen inc mod {n} map {{ {mapping} }}
+        ct mark != 0 {g}meta mark set ct mark
     }}
     chain output {{
         type route hook output priority -150; policy accept;
-        ct mark != 0 meta mark set ct mark
+        ct mark != 0 {g}meta mark set ct mark
     }}
     chain postrouting {{
         type nat hook postrouting priority srcnat; policy accept;
@@ -238,7 +257,7 @@ def build_nft(lan, up):
 
 def _write_nft(lan, up):
     """ip netgate_wan tablosu: yeni baglantilari UP WAN'lara dagit, pinle, masquerade."""
-    conf = build_nft(lan, up)
+    conf = build_nft(lan, up, _lan_cidr(lan))
     if conf is None:
         # UP hat yok - tabloyu bosalt (her sey ana tabloya/duser)
         _run(["sudo", "nft", "delete", "table", "ip", NFT_TABLE])
