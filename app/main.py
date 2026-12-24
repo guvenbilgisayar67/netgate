@@ -16,8 +16,12 @@ from starlette.responses import RedirectResponse as _RR
 class CaptivePortalMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request, call_next):
         host = request.headers.get("host", "")
-        # NetGate'in kendi adresleri (panel/hotspot erisimi)
-        own = host.startswith("10.10.0.1") or host.startswith("192.168.1.194") or host.startswith("localhost") or host.startswith("127.0.0.1")
+        hostonly = host.split(":")[0]
+        # NetGate'in kendi adresleri: herhangi bir IP adresi veya localhost -> panele/hotspot'a erisilir.
+        # Sadece DNAT'li captive-portal trafigi (host bir ALAN ADI, orn. example.com) hotspot'a gider.
+        _p = hostonly.split(".")
+        _is_ip = len(_p) == 4 and all(x.isdigit() and 0 <= int(x) <= 255 for x in _p)
+        own = _is_ip or hostonly in ("localhost", "")
         # DNAT ile gelen dis site istegi (host bizim degil) -> hotspot'a yonlendir
         if not own:
             return _RR(url="http://10.10.0.1:8000/hotspot", status_code=302)
