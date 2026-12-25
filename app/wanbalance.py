@@ -248,7 +248,7 @@ def build_nft(lan, up, lan_cidr=None):
     }}
     chain output {{
         type route hook output priority -150; policy accept;
-        ct mark != 0 meta mark set ct mark
+        ct mark != 0 {g}meta mark set ct mark
     }}
     chain mssclamp {{
         type filter hook forward priority mangle; policy accept;
