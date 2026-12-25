@@ -49,6 +49,11 @@ try:
     devices.sync_exempt_to_gateway()
 except Exception:
     pass
+# Portal durumunu guvenlik duvariyla senkronla (kapaliysa girissiz erisim kurallari)
+try:
+    portal.apply_firewall(portal.is_enabled())
+except Exception:
+    pass
 # Filtre profillerini uret + servisleri baslat + aktif oturum yonlendirmelerini geri yukle
 try:
     from app import filters as _filters

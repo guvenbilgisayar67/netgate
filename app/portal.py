@@ -1,9 +1,58 @@
 import sqlite3
 import secrets
 import string
+import subprocess
+import json
 from datetime import datetime, timedelta
 from app.db import get_conn
 import bcrypt
+
+LAN_IF_FILE = "/etc/netgate/lan_if"
+NFT_FAMILY = "inet"
+NFT_TABLE = "netgate"
+
+def _portal_lan_if():
+    try:
+        return open(LAN_IF_FILE).read().strip() or "enp2s0"
+    except Exception:
+        return "enp2s0"
+
+def _nft(args):
+    try:
+        subprocess.run(["sudo", "nft"] + args, check=False,
+                       capture_output=True, text=True, timeout=10)
+    except Exception:
+        pass
+
+def _del_portal_open_rules():
+    """comment'i 'portal_open' olan kurallari (forward + prerouting) handle ile siler."""
+    try:
+        out = subprocess.run(["sudo", "nft", "-j", "list", "table", NFT_FAMILY, NFT_TABLE],
+                             capture_output=True, text=True, timeout=10).stdout
+        data = json.loads(out)
+    except Exception:
+        return
+    for item in data.get("nftables", []):
+        rule = item.get("rule")
+        if rule and rule.get("comment") == "portal_open":
+            _nft(["delete", "rule", NFT_FAMILY, NFT_TABLE, rule["chain"],
+                  "handle", str(rule["handle"])])
+
+def apply_firewall(enabled):
+    """Portal durumunu nftables'a yansitir.
+    enabled=True  (ACIK):  normal captive portal (muaf olmayan girise zorlanir).
+    enabled=False (KAPALI): tum LAN cihazlari girissiz internete cikar:
+      - prerouting: 'iif LAN tcp dport 80 return' -> port 80 DNAT'i (portal) atlanir
+      - forward:    'iif LAN accept'              -> tum LAN->WAN trafigi kabul
+    Kurallar 'portal_open' comment'i ile isaretlenir; her cagride once temizlenir
+    (idempotent). DoH/DNS filtre kurallari forward'da ONCE geldiginden korunur."""
+    lan = _portal_lan_if()
+    _del_portal_open_rules()
+    if not enabled:
+        _nft(["insert", "rule", NFT_FAMILY, NFT_TABLE, "prerouting",
+              "iif", lan, "tcp", "dport", "80", "return", "comment", "portal_open"])
+        _nft(["add", "rule", NFT_FAMILY, NFT_TABLE, "forward",
+              "iif", lan, "accept", "comment", "portal_open"])
 
 def init_portal():
     conn = get_conn()
@@ -91,6 +140,11 @@ def set_enabled(on):
                  ("1" if on else "0", "1" if on else "0"))
     conn.commit()
     conn.close()
+    # Durumu guvenlik duvarina yansit (acik=captive portal, kapali=girissiz erisim)
+    try:
+        apply_firewall(bool(on))
+    except Exception:
+        pass
 
 def list_groups():
     conn = get_conn()
