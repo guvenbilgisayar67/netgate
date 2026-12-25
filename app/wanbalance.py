@@ -224,9 +224,11 @@ def _lan_cidr(lan):
 def build_nft(lan, up, lan_cidr=None):
     """netgate_wan tablosunun nft metnini uretir (saf fonksiyon, test edilebilir).
     up = [{idx, if, weight}] UP olan hatlar. Bos ise None doner.
-    lan_cidr verilirse (orn 10.10.0.0/22) LAN'a giden paketler isaretlenmez: boylece
-    internetten gelen CEVAP paketleri (hedef=LAN istemcisi) WAN tablosuna hapsolmaz,
-    ana tablodan dogru arabirime (LAN) teslim edilir."""
+    Mark sadece LAN'dan (iif lan) gelen pakete uygulanir; internetten gelen CEVAP
+    paketi (iif WAN) isaretlenmez -> ana tablodan LAN arabirimine teslim edilir.
+    (daddr ile ayirmak YANLIS olurdu: mangle prerouting NAT geri-cevirmeden once
+    calisir, o anda cevabin hedefi hala NAT adresi/WAN IP'sidir.)
+    lan_cidr verilirse yeni LAN->LAN baglantilari isaretlenmez (WAN'a gitmesin)."""
     if not up:
         return None
     # Agirlikli round-robin haritasi: toplam agirlik kadar girdi
@@ -242,11 +244,11 @@ def build_nft(lan, up, lan_cidr=None):
     chain prerouting {{
         type filter hook prerouting priority -150; policy accept;
         iif "{lan}" ct state new {g}ct mark set numgen inc mod {n} map {{ {mapping} }}
-        ct mark != 0 {g}meta mark set ct mark
+        iif "{lan}" ct mark != 0 meta mark set ct mark
     }}
     chain output {{
         type route hook output priority -150; policy accept;
-        ct mark != 0 {g}meta mark set ct mark
+        ct mark != 0 meta mark set ct mark
     }}
     chain postrouting {{
         type nat hook postrouting priority srcnat; policy accept;
