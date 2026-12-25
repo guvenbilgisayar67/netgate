@@ -24,8 +24,8 @@ def _nft(args):
     except Exception:
         pass
 
-def _del_portal_open_rules():
-    """comment'i 'portal_open' olan kurallari (forward + prerouting) handle ile siler."""
+def _del_rules_by_comment(comment):
+    """Verilen comment'li tum kurallari (tum zincirler) handle ile siler."""
     try:
         out = subprocess.run(["sudo", "nft", "-j", "list", "table", NFT_FAMILY, NFT_TABLE],
                              capture_output=True, text=True, timeout=10).stdout
@@ -34,25 +34,38 @@ def _del_portal_open_rules():
         return
     for item in data.get("nftables", []):
         rule = item.get("rule")
-        if rule and rule.get("comment") == "portal_open":
+        if rule and rule.get("comment") == comment:
             _nft(["delete", "rule", NFT_FAMILY, NFT_TABLE, rule["chain"],
                   "handle", str(rule["handle"])])
 
 def apply_firewall(enabled):
     """Portal durumunu nftables'a yansitir.
-    enabled=True  (ACIK):  normal captive portal (muaf olmayan girise zorlanir).
-    enabled=False (KAPALI): tum LAN cihazlari girissiz internete cikar:
+    enabled=True  (ACIK):  normal captive portal. Ayrica muaf olmayan cihazlarin
+      https (tcp 443) ve QUIC (udp 443) trafigi DROP yerine REJECT edilir ki cihaz
+      zaman asimi beklemeden http'ye dusup portali HEMEN gorsun (portal_reject).
+    enabled=False (KAPALI): tum LAN cihazlari girissiz internete cikar (portal_open):
       - prerouting: 'iif LAN tcp dport 80 return' -> port 80 DNAT'i (portal) atlanir
       - forward:    'iif LAN accept'              -> tum LAN->WAN trafigi kabul
-    Kurallar 'portal_open' comment'i ile isaretlenir; her cagride once temizlenir
-    (idempotent). DoH/DNS filtre kurallari forward'da ONCE geldiginden korunur."""
+    Kurallar comment ile isaretlenir; her cagride once temizlenir (idempotent).
+    DoH/DNS/allowed_macs kurallari forward'da ONCE geldiginden korunur."""
     lan = _portal_lan_if()
-    _del_portal_open_rules()
+    _del_rules_by_comment("portal_open")
+    _del_rules_by_comment("portal_reject")
     if not enabled:
         _nft(["insert", "rule", NFT_FAMILY, NFT_TABLE, "prerouting",
               "iif", lan, "tcp", "dport", "80", "return", "comment", "portal_open"])
         _nft(["add", "rule", NFT_FAMILY, NFT_TABLE, "forward",
               "iif", lan, "accept", "comment", "portal_open"])
+    else:
+        # Muaf olmayanin https/QUIC'i hizli reddedilsin -> portal aninda gelir.
+        # (allowed_macs accept bu kurallardan ONCE geldiginden muaflar etkilenmez.)
+        _nft(["add", "rule", NFT_FAMILY, NFT_TABLE, "forward",
+              "iif", lan, "ether", "saddr", "!=", "@allowed_macs",
+              "tcp", "dport", "443", "reject", "with", "tcp", "reset",
+              "comment", "portal_reject"])
+        _nft(["add", "rule", NFT_FAMILY, NFT_TABLE, "forward",
+              "iif", lan, "ether", "saddr", "!=", "@allowed_macs",
+              "udp", "dport", "443", "reject", "comment", "portal_reject"])
 
 def init_portal():
     conn = get_conn()
