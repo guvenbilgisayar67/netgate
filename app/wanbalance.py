@@ -250,6 +250,10 @@ def build_nft(lan, up, lan_cidr=None):
         type route hook output priority -150; policy accept;
         ct mark != 0 meta mark set ct mark
     }}
+    chain mssclamp {{
+        type filter hook forward priority mangle; policy accept;
+        tcp flags syn tcp option maxseg size set rt mtu
+    }}
     chain postrouting {{
         type nat hook postrouting priority srcnat; policy accept;
 {masq}

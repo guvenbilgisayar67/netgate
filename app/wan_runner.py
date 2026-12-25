@@ -19,15 +19,20 @@ def main():
     print("NetGate cok-WAN failover baslatildi.")
     wanbalance.apply()
     last = wanbalance._current_up_set()
-    print("baslangic UP:", last)
+    last_lan = wanbalance._lan_cidr(wanbalance.lan_if())
+    print("baslangic UP:", last, "lan_cidr:", last_lan)
     while True:
         time.sleep(INTERVAL)
         try:
             now = wanbalance._current_up_set()
-            if now != last:
-                print(f"WAN degisimi: {last} -> {now}, yeniden uygulaniyor")
+            now_lan = wanbalance._lan_cidr(wanbalance.lan_if())
+            # UP kumesi VEYA LAN agi degisince yeniden uygula. Ikincisi onemli:
+            # acilista enp2s0 IP almadan baslarsak lan_cidr None olur; IP gelince
+            # (None -> 10.10.0.0/22) yeniden uygulayip SET kuralindaki guard'i ekleriz.
+            if now != last or now_lan != last_lan:
+                print(f"degisim: UP {last}->{now}, lan {last_lan}->{now_lan}; yeniden uygulaniyor")
                 wanbalance.apply()
-                last = now
+                last, last_lan = now, now_lan
         except Exception as e:
             print("hata:", e)
 
