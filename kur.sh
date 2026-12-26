@@ -150,7 +150,7 @@ sudo tee /etc/logrotate.d/netgate > /dev/null << EOF
 EOF
 
 echo "[8/9] Sudo izinleri..."
-echo "$KULLANICI ALL=(ALL) NOPASSWD: /usr/bin/systemctl reload dnsmasq, /usr/bin/systemctl restart dnsmasq, /usr/bin/tail, /usr/sbin/nft, /usr/sbin/tc" | sudo tee /etc/sudoers.d/netgate
+echo "$KULLANICI ALL=(ALL) NOPASSWD: /usr/bin/systemctl reload dnsmasq, /usr/bin/systemctl restart dnsmasq, /usr/bin/tail, /usr/sbin/nft, /usr/sbin/tc, /usr/bin/systemctl reboot" | sudo tee /etc/sudoers.d/netgate
 
 echo "[9/9] systemd servisi..."
 sudo tee /etc/systemd/system/netgate.service > /dev/null << EOF

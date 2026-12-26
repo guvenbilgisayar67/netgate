@@ -111,6 +111,14 @@
       </div>
 
       <div class="panel">
+        <h3>Sistem</h3>
+        <div class="desc">Cihazi (NetGate kutusunu) yeniden baslatir. Yeniden baslatma sirasinda internet kisa sure (~1-2 dakika) kesilir. Sadece gerektiginde kullanin.</div>
+        <form method="post" action="/reboot" onsubmit="return confirm('Cihaz yeniden baslatilacak. Internet ~1-2 dakika kesilecek. Emin misiniz?');">
+          <button class="btn" type="submit" style="background:#c0392b;">Cihazi Yeniden Baslat</button>
+        </form>
+      </div>
+
+      <div class="panel">
         <h3>Mail Raporu Ayarlari</h3>
         <div class="desc">Her aksam 23:00'te o gunun internet erisim logu (5651) Excel olarak asagidaki adrese otomatik gonderilir. Gmail icin normal sifre degil, <b>uygulama sifresi</b> kullanin.</div>
         {% if msg == "mail_saved" %}<div style="background:#e6f6ec;color:#1e7e45;padding:10px;border-radius:8px;margin-bottom:12px;">Mail ayarlari kaydedildi.</div>{% endif %}

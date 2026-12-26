@@ -467,6 +467,25 @@ def settings_page(request: Request):
         "mail_test_result": request.session.pop("mail_test_result", None),
     })
 
+@app.post("/reboot")
+def reboot_device(request: Request):
+    if not is_logged_in(request):
+        return RedirectResponse("/login", status_code=status.HTTP_303_SEE_OTHER)
+    import subprocess, threading, time
+    def _do():
+        time.sleep(2)  # cevap tarayiciya ulassin, sonra yeniden baslat
+        subprocess.Popen(["sudo", "systemctl", "reboot"])
+    threading.Thread(target=_do, daemon=True).start()
+    html = """<!DOCTYPE html><html lang="tr"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Yeniden Baslatiliyor</title>
+<style>*{box-sizing:border-box}body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#002957;color:#fff;min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;margin:0}
+.box{max-width:420px}.sp{width:46px;height:46px;border:4px solid rgba(255,255,255,.22);border-top-color:#f5862a;border-radius:50%;margin:0 auto 22px;animation:s 1s linear infinite}
+@keyframes s{to{transform:rotate(360deg)}}h2{margin:0 0 10px;font-size:22px}p{color:rgba(255,255,255,.82);line-height:1.6;font-size:15px}</style></head>
+<body><div class="box"><div class="sp"></div><h2>Cihaz yeniden baslatiliyor...</h2>
+<p>NetGate kutusu yeniden baslatiliyor. Internet ~1-2 dakika kesilecek.<br>Birazdan panele otomatik baglanilacak.</p></div>
+<script>setTimeout(function(){location.href='/';},90000);</script></body></html>"""
+    return HTMLResponse(html)
+
 @app.get("/settings/export")
 def settings_export(request: Request):
     if not is_logged_in(request):
