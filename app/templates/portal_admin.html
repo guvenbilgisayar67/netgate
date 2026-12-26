@@ -98,16 +98,16 @@
         <h3>Yeni Grup Ekle</h3>
         <form class="form-row" method="post" action="/portal/group/create">
           <input type="text" name="name" placeholder="Grup adi (orn. hizli)" required>
-          <input class="sm" type="number" name="bandwidth_kbps" value="0" title="Hiz kbps" placeholder="Hiz kbps">
+          <input class="sm" type="number" name="bandwidth_mbps" value="0" title="Hiz Mbps" placeholder="Hiz Mbps">
           <input class="sm" type="number" name="duration_min" value="60" title="Sure dk" placeholder="Sure dk">
           <button class="btn blue" type="submit">Grup Olustur</button>
         </form>
-        <div class="muted" style="margin-top:8px;">Hiz kbps (50000=50Mbps, 0=sinirsiz). Ornek: hizli 50000, orta 10000, yavas 2000.</div>
+        <div class="muted" style="margin-top:8px;">Hiz <b>Mbps</b> cinsinden (1000=1 Gbps, 500=500 Mbps, 0=sinirsiz). Ornek: hizli 1000, orta 100, yavas 20.</div>
       </div>
 
       <div class="panel">
         <h3>Gruplar: Filtre Profili ve Hiz Limiti</h3>
-        <div class="muted" style="margin-bottom:14px;">Her grubun engelli kategorilerini ve varsayilan hiz limitini belirleyin. Hiz kbps cinsinden (10000 = 10 Mbps, 0 = sinirsiz).</div>
+        <div class="muted" style="margin-bottom:14px;">Her grubun engelli kategorilerini ve varsayilan hiz limitini belirleyin. Hiz <b>Mbps</b> cinsinden (1000 = 1 Gbps, 100 = 100 Mbps, 0 = sinirsiz).</div>
         {% for g in groups %}
         <div class="grp-item">
           <div class="gname">{{ g.name }}</div>
@@ -119,7 +119,7 @@
             <label class="chk"><input type="checkbox" name="c_adult" {% if "adult" in cats %}checked{% endif %}> Yetiskin</label>
             <label class="chk"><input type="checkbox" name="c_social" {% if "social" in cats %}checked{% endif %}> Sosyal Medya</label>
             <label class="chk"><input type="checkbox" name="c_games" {% if "games" in cats %}checked{% endif %}> Oyun</label>
-            <span class="bwbox">Hiz (kbps): <input type="number" name="bandwidth_kbps" value="{{ g.bandwidth_kbps }}"></span>
+            <span class="bwbox">Hiz (Mbps): <input type="number" name="bandwidth_mbps" value="{{ g.bandwidth_kbps // 1000 }}"></span>
             <span class="bwbox">Cihaz limiti: <input type="number" name="max_devices" value="{{ g.max_devices }}" min="1" style="width:60px;"></span>
             <span class="bwbox">Sure (dk): <input type="number" name="duration_min" value="{{ g.duration_min }}" min="1" style="width:80px;" title="Oturum suresi. Cok uzun (orn. 525600=1 yil) = pratikte hic dusmez"></span>
             <span class="bwbox"><label style="cursor:pointer;"><input type="checkbox" name="force_password_change" value="1" {% if g.force_password_change %}checked{% endif %}> Ilk giriste sifre degistir</label></span>
@@ -169,11 +169,11 @@
             {% for g in groups %}<option value="{{ g.name }}">{{ g.name }}</option>{% endfor %}
           </select></div>
           <div style="display:flex;flex-direction:column;"><label>Sure (dk)</label><input class="sm" type="number" name="duration_min" value="60"></div>
-          <div style="display:flex;flex-direction:column;"><label>Hiz (kbps)</label><input class="sm" type="number" name="bandwidth_kbps" value="0" title="0=grup varsayilani"></div>
+          <div style="display:flex;flex-direction:column;"><label>Hiz (Mbps)</label><input class="sm" type="number" name="bandwidth_mbps" value="0" title="0=grup varsayilani"></div>
           <div style="display:flex;flex-direction:column;"><label>Cihaz limiti</label><input class="sm" type="number" name="max_devices" value="0" title="0=grup varsayilani"></div>
           <button class="btn blue" type="submit">Ekle</button>
         </form>
-        <div class="muted" style="margin-top:8px;">Hiz ve Cihaz limiti alanlari 0 birakilirsa o kullanicinin grubunun varsayilani kullanilir. Deger girerseniz o kisiye ozel olur. (Hiz kbps: 50000=50Mbps, Cihaz limiti: kac cihazda ayni anda acik olabilecegi)</div>
+        <div class="muted" style="margin-top:8px;">Hiz ve Cihaz limiti alanlari 0 birakilirsa o kullanicinin grubunun varsayilani kullanilir. Deger girerseniz o kisiye ozel olur. (Hiz <b>Mbps</b>: 1000=1 Gbps, 100=100 Mbps; Cihaz limiti: kac cihazda ayni anda acik olabilecegi)</div>
         {% if portal_users %}
         <input type="text" id="user-search" onkeyup="filterUsers()" placeholder="Kullanici ara (isim veya kullanici adi)..." style="width:100%;padding:11px 14px;border:1px solid #d5dde6;border-radius:8px;font-size:14px;margin:16px 0 10px;">
         <div style="font-size:13px;color:#8a97a8;margin-bottom:8px;">Toplam <b>{{ portal_users|length }}</b> kullanici</div>

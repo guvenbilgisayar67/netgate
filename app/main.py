@@ -648,10 +648,10 @@ def portal_user_reset_password(request: Request, username: str = Form(...), new_
 @app.post("/portal/user/add")
 def portal_user_add(request: Request, username: str = Form(...), password: str = Form(...),
                     full_name: str = Form(""), group_name: str = Form("ogrenci"),
-                    duration_min: int = Form(60), bandwidth_kbps: int = Form(0), max_devices: int = Form(0)):
+                    duration_min: int = Form(60), bandwidth_mbps: int = Form(0), max_devices: int = Form(0)):
     if not is_logged_in(request):
         return RedirectResponse("/login", status_code=status.HTTP_303_SEE_OTHER)
-    portal.add_portal_user(username, password, full_name, group_name, duration_min, bandwidth_kbps, max_devices)
+    portal.add_portal_user(username, password, full_name, group_name, duration_min, bandwidth_mbps * 1000, max_devices)  # Mbps -> kbps
     return RedirectResponse("/portal?msg=user_add", status_code=status.HTTP_303_SEE_OTHER)
 @app.post("/portal/user/delete")
 def portal_user_delete(request: Request, uid: int = Form(...)):
@@ -692,9 +692,9 @@ async def portal_group_update(request: Request):
     for key in ("ads", "adult", "social", "games"):
         if form.get(f"c_{key}"):
             cats.append(key)
-    bw = form.get("bandwidth_kbps", "0")
+    bw = form.get("bandwidth_mbps", "0")
     try:
-        bw = int(bw)
+        bw = int(bw) * 1000  # Mbps -> kbps (DB kbps saklar, tc kbit uygular)
     except ValueError:
         bw = 0
     md = form.get("max_devices", "1")
@@ -719,10 +719,10 @@ async def portal_group_update(request: Request):
     return RedirectResponse("/portal?msg=group_upd", status_code=status.HTTP_303_SEE_OTHER)
 
 @app.post("/portal/group/create")
-def portal_group_create(request: Request, name: str = Form(...), bandwidth_kbps: int = Form(0), duration_min: int = Form(60)):
+def portal_group_create(request: Request, name: str = Form(...), bandwidth_mbps: int = Form(0), duration_min: int = Form(60)):
     if not is_logged_in(request):
         return RedirectResponse("/login", status_code=status.HTTP_303_SEE_OTHER)
-    portal.create_group(name, bandwidth_kbps, duration_min)
+    portal.create_group(name, bandwidth_mbps * 1000, duration_min)  # Mbps -> kbps
     return RedirectResponse("/portal?msg=group_create", status_code=status.HTTP_303_SEE_OTHER)
 
 @app.post("/portal/group/delete")
